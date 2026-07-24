@@ -1,0 +1,10 @@
+# 실제 LF 재무 데이터가 들어있는 스냅샷은 공개 repo에 올리지 않는다 (앱이 런타임에 폴더 자동 생성).
+data/
+*.xlsx
+*.json
+
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db

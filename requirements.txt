@@ -1,0 +1,7 @@
+# 배포=로컬 동일 환경 고정 (Python 3.14). exhibition-recommend 공개배포와 동일 조합.
+streamlit==1.58.0
+pandas==3.0.3
+numpy==2.5.0
+pyarrow==24.0.0
+plotly==6.8.0
+openpyxl==3.1.5
