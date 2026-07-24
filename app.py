@@ -327,27 +327,50 @@ with tab3:
                "같은 월은 기준일이 더 늦은 파일로만 갱신됩니다.")
     ups = st.file_uploader("dashboard_data_*.json (여러 개 가능)", type=["json"],
                            accept_multiple_files=True, key="snapjson")
+    # 업로더는 파일을 계속 쥐고 있어 rerun마다 같은 파일이 다시 들어온다.
+    # 이미 처리한 파일은 건너뛰어야 무한 재처리·중복 메시지·rerun 루프를 막는다.
+    processed = st.session_state.setdefault("_snap_processed", set())
+    newly = False
     if ups:
         for f in ups:
+            sig = (f.name, f.size)
+            if sig in processed:
+                continue
             try:
                 raw = json.loads(f.getvalue().decode("utf-8"))
-                path, wrote = snap.save_snapshot(raw)
                 info = snap.parse_snapshot(raw)
+                path, wrote = snap.save_snapshot(raw)
                 if wrote:
                     st.success(f"✅ {f.name} → {path.name} 적립 "
                                f"({info['기준일']} 기준, {info['경과일수']}일)")
                 else:
-                    st.info(f"↔️ {f.name} 은 이미 있는 스냅샷보다 오래돼 건너뜀")
+                    cur = snap.parse_snapshot(json.loads(path.read_text(encoding="utf-8")))
+                    st.info(f"↔️ {f.name}(기준일 {info['기준일']})은 이미 적립된 "
+                            f"{path.name}(기준일 {cur['기준일']})보다 새롭지 않아 기존 것을 유지합니다. "
+                            f"덮어쓰려면 아래 '이 달 스냅샷 삭제' 후 다시 올리세요.")
+                processed.add(sig)
+                newly = True
             except Exception as e:
                 st.error(f"❌ {f.name}: {e}")
-        # 스냅샷은 load_all()이 매 실행마다 디스크에서 새로 읽으므로 캐시를 비울 필요가 없다.
-        # (예전엔 st.cache_data.clear() 로 쿠폰 raw 캐시까지 날려서 매번 전체 재파싱 → 무한로딩)
-        st.rerun()
+                processed.add(sig)  # 깨진 파일도 재시도 방지
+    if newly:
+        st.rerun()  # 새 파일이 실제로 적립됐을 때만 1회 — 상단 snaps/2차 탭까지 갱신
 
+    # 업로드 직후 상태를 정확히 보이도록 여기서 새로 읽는다(상단 snaps는 이번 run 초기값이라 stale 가능)
+    snaps_now = snap.load_all()
     files = snap.list_files()
     st.caption(f"적립 위치: `{snap.SNAP_DIR}` · {len(files)}개")
-    if len(snaps):
-        show = snaps.copy()
+    if len(snaps_now):
+        # 이 달 스냅샷 삭제 버튼 — 더 오래된 파일로 강제 교체할 때
+        cols = st.columns([3, 1])
+        with cols[1]:
+            del_ym = st.selectbox("삭제할 월", snaps_now["ym"].tolist(), key="delym",
+                                  format_func=lambda y: f"{y//100}년 {y%100}월")
+            if st.button("🗑 이 달 스냅샷 삭제", width="stretch"):
+                (snap.SNAP_DIR / f"{del_ym}.json").unlink(missing_ok=True)
+                st.session_state["_snap_processed"] = set()  # 재업로드 허용
+                st.rerun()
+        show = snaps_now.copy()
         num_cols = [c for c in show.columns if c not in ("ym", "기준일")]
         st.dataframe(
             show.style.format({c: "{:,.0f}" for c in num_cols}, na_rep="-"),
