@@ -340,7 +340,8 @@ with tab3:
                     st.info(f"↔️ {f.name} 은 이미 있는 스냅샷보다 오래돼 건너뜀")
             except Exception as e:
                 st.error(f"❌ {f.name}: {e}")
-        st.cache_data.clear()
+        # 스냅샷은 load_all()이 매 실행마다 디스크에서 새로 읽으므로 캐시를 비울 필요가 없다.
+        # (예전엔 st.cache_data.clear() 로 쿠폰 raw 캐시까지 날려서 매번 전체 재파싱 → 무한로딩)
         st.rerun()
 
     files = snap.list_files()

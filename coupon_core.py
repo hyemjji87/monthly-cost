@@ -32,9 +32,22 @@ _STR_COLS = (COL_TYPE, COL_AF, COL_DISC, COL_NEW, COL_GRADE, COL_GRADE2, COL_AFS
 
 
 # ────────────────────────────── 로드 ──────────────────────────────
+def _read_sheet(src):
+    """calamine(고속) 우선, 실패 시 openpyxl 폴백. 두 엔진 값 동일함 검증됨."""
+    try:
+        return pd.read_excel(src, sheet_name=RAW_SHEET, usecols=USE_COLS, engine="calamine")
+    except Exception:
+        # BytesIO 등은 앞선 시도로 커서가 이동했을 수 있어 되감는다
+        try:
+            src.seek(0)
+        except (AttributeError, ValueError):
+            pass
+        return pd.read_excel(src, sheet_name=RAW_SHEET, usecols=USE_COLS, engine="openpyxl")
+
+
 def load_raw(src) -> pd.DataFrame:
     """쿠폰거래액 엑셀의 '쿠폰비용raw' 시트를 정제해서 로드."""
-    df = pd.read_excel(src, sheet_name=RAW_SHEET, usecols=USE_COLS, engine="openpyxl")
+    df = _read_sheet(src)
     df.columns = [str(c).strip() for c in df.columns]
 
     missing = [c for c in (COL_YM, COL_DATE, COL_REV, COL_COST, COL_TYPE, COL_AF) if c not in df.columns]
